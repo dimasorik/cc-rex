@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# rex-run: run a command in a Rex pane below the agent's pane, wait for it, and print its exit code
+# and the last lines of its output. Exits with the command's exit code.
+#
+#   rex-run [options] [--] COMMAND...     run COMMAND (one string, or words joined by spaces)
+#   rex-run wait BLOCK [options]          keep waiting for a pane started earlier
+#   rex-run close [BLOCK...]              close the given panes, or every pane rex-run opened here
+#
+# Options:
+#   -C, --cwd DIR        working directory (default: the current one)
+#   -l, --label TEXT     pane label (default: <program>-cc)
+#   -c, --close WHEN     on_success (default: failures stay open), always or never
+#   -d, --detach         start and return at once, for servers and log tails
+#   -t, --timeout SECS   stop waiting after SECS; the command keeps running (default 1800, exit 124)
+#   -n, --tail N         lines of output to print (default 80)
+set -u
+
+POLL=${REX_RUN_POLL:-1}           # seconds between checks
+CLOSE_DELAY=${REX_RUN_CLOSE_DELAY:-3} # seconds a finished pane stays visible before it closes
+MAX_CHARS=12000
+
+die() { printf 'rex-run: %s\n' "$*" >&2; exit 2; }
+usage() { sed -n '2,16s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
+
+[ -n "${REX_BLOCK:-}" ] || die "not running inside a Rex pane (\$REX_BLOCK is not set)"
+command -v rex >/dev/null 2>&1 || die "the rex command is not on PATH"
+
+# Panes this agent's pane opened, so `rex-run close` can find them later.
+STATE="${TMPDIR:-/tmp}/rex-run/$(printf '%s' "$REX_BLOCK" | tr -c 'A-Za-z0-9' '_')"
+
+mode="run" cwd=$PWD label="" close=on_success detach=0 timeout=1800 lines=80 block=""
+case "${1:-}" in
+  wait) mode="wait"; shift; block=${1:-}; shift
+        [ -n "$block" ] || die "wait needs a pane ID"
+        [ "$block" != "$REX_BLOCK" ] || die "that is the agent's own pane" ;;
+  close) mode="close"; shift ;;
+  -h|--help) usage ;;
+esac
+
+if [ "$mode" = close ]; then
+  if [ $# -eq 0 ]; then
+    # shellcheck disable=SC2046 # one ID per line
+    [ -f "$STATE" ] && set -- $(cat "$STATE")
+    rm -f "$STATE"
+  fi
+  n=0
+  for id in "$@"; do
+    [ "$id" = "$REX_BLOCK" ] && continue # never the agent's own pane
+    rex block close "$id" >/dev/null 2>&1 && n=$((n + 1))
+  done
+  echo "closed $n pane(s)"
+  exit 0
+fi
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -C|--cwd) cwd=${2:?}; shift 2 ;;
+    -l|--label) label=${2:?}; shift 2 ;;
+    -c|--close) close=${2:?}; shift 2 ;;
+    -d|--detach) detach=1; shift ;;
+    -t|--timeout) timeout=${2:?}; shift 2 ;;
+    -n|--tail) lines=${2:?}; shift 2 ;;
+    -h|--help) usage ;;
+    --) shift; break ;;
+    -*) die "unknown option $1 (see rex-run --help)" ;;
+    *) break ;;
+  esac
+done
+case "$close" in on_success|always|never) ;; *) die "--close must be on_success, always or never" ;; esac
+case "$timeout$lines" in *[!0-9]*) die "--timeout and --tail take whole numbers" ;; esac
+
+# Last lines of the pane, capped so a wall of output cannot flood the agent.
+tail_of() {
+  local out
+  out=$(rex capture -b "$1" --trim 2>/dev/null | tail -n "$lines")
+  if [ "${#out}" -gt "$MAX_CHARS" ]; then out="…${out: -$MAX_CHARS}"; fi
+  printf '%s\n' "$out"
+}
+
+# The pane's exit code, or nothing while the command still runs.
+exit_code() {
+  rex block call -b "$1" process 2>/dev/null |
+    grep -o '"exit_code": *-\{0,1\}[0-9]*' | grep -o -- '-\{0,1\}[0-9]*$'
+}
+
+if [ "$mode" = run ]; then
+  [ $# -gt 0 ] || usage 2
+  cmd="$*"
+  [ -d "$cwd" ] || die "no such directory: $cwd"
+  cwd=$(cd "$cwd" && pwd)
+  if [ -z "$label" ]; then
+    prog=${cmd%% *}; prog=${prog##*/}
+    label="$(printf '%s' "$prog" | tr -cd 'A-Za-z0-9._-')"
+    label="${label:-cmd}-cc"
+  fi
+  created=$(rex run --split=below --focus=false --keep-open --interactive --json \
+    -b "$REX_BLOCK" --label "$label" -c "$cwd" -- "${SHELL:-/bin/sh}" -c "$cmd") ||
+    die "rex run failed: $created"
+  # The new pane is in block_ids; anchor_id is the agent's own pane.
+  block=$(printf '%s' "$created" | tr -d ' \n' | grep -o '"block_ids":\["block:[^"]*"' | grep -o 'block:[^"]*')
+  [ -n "$block" ] && [ "$block" != "$REX_BLOCK" ] || die "rex run returned no new pane: $created"
+  mkdir -p "${STATE%/*}" && echo "$block" >>"$STATE"
+
+  if [ "$detach" = 1 ]; then
+    echo "started in Rex pane $block (label $label)"
+    echo "read it with: rex capture -b $block --trim | tail -n 50"
+    echo "wait for it with: rex-run wait $block"
+    exit 0
+  fi
+  # Printed first, so the pane can be found again even if this script is stopped.
+  echo "running in Rex pane $block (label $label); if interrupted: rex-run wait $block"
+fi
+
+start=$SECONDS
+code=""
+while :; do
+  code=$(exit_code "$block")
+  [ -n "$code" ] && break
+  if [ $((SECONDS - start)) -ge "$timeout" ]; then
+    echo "stopped waiting after ${timeout}s; the command is still running in Rex pane $block"
+    echo "wait again with: rex-run wait $block"
+    echo "--- last $lines lines ---"
+    tail_of "$block"
+    exit 124
+  fi
+  sleep "$POLL"
+done
+
+secs=$((SECONDS - start))
+output=$(tail_of "$block")
+if [ "$close" = always ] || { [ "$close" = on_success ] && [ "$code" = 0 ]; }; then
+  # Leave the result on screen for a moment, without holding up the caller.
+  (sleep "$CLOSE_DELAY"; rex block close "$block") </dev/null >/dev/null 2>&1 &
+  where="pane closed"
+else
+  where="pane $block left open"
+fi
+echo "exit $code in ${secs}s ($where)"
+echo "--- last $lines lines ---"
+printf '%s\n' "$output"
+exit "$code"

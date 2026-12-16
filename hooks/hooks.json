@@ -1,0 +1,8 @@
+{
+  "description": "Tells Claude it runs inside Rex and when to use rex-run",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\"" }] }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "dimasorik",
+  "owner": {
+    "name": "Dmitriy Sorochynskyy",
+    "url": "https://github.com/dimasorik"
+  },
+  "metadata": {
+    "description": "Rex terminal plugins for Claude Code by dimasorik"
+  },
+  "plugins": [
+    {
+      "name": "cc-rex",
+      "source": "./",
+      "description": "Runs Claude Code's long commands in a Rex pane below it that you can watch, and returns the exit code and output"
+    }
+  ]
+}
