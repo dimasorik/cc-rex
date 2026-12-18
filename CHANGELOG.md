@@ -1,7 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0]
 
+- Releases are automatic: when a version bump reaches `main` and the tests pass, CI creates the
+  tag and GitHub release from the CHANGELOG entry.
 - `PreToolUse` hook: when Claude runs a build, test suite or docker build in plain Bash inside Rex,
   it adds a reminder to use `rex-run` next time. Never blocks; `CC_REX_NUDGE=0` turns it off.
 
