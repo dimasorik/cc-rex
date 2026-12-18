@@ -91,6 +91,10 @@ plugin is enabled. It calls `rex run --split=below --focus=false --keep-open --i
 under `$TMPDIR/rex-run/` for `rex-run close`. A `SessionStart` hook adds the short note; the skill
 in `skills/rex-run/` holds the rest.
 
+When Claude runs a build, a test suite or `docker build` in plain Bash anyway (`mvn`, `./gradlew`,
+`npm test`, `docker compose build`, …), a `PreToolUse` hook adds a one-line reminder to use `rex-run`
+next time. It never blocks the command. Set `CC_REX_NUDGE=0` to turn it off.
+
 ## Development
 
 ```sh

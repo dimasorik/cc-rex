@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- `PreToolUse` hook: when Claude runs a build, test suite or docker build in plain Bash inside Rex,
+  it adds a reminder to use `rex-run` next time. Never blocks; `CC_REX_NUDGE=0` turns it off.
+
 ## [0.1.0]
 
 - `rex-run` command: runs a command in a Rex pane below Claude's, waits, prints the exit code and

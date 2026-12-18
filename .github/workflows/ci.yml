@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Shellcheck
-        run: shellcheck bin/rex-run hooks/session-start.sh test/run.sh test/fake-bin/rex
+        run: shellcheck bin/rex-run hooks/session-start.sh hooks/nudge.sh test/run.sh test/fake-bin/rex
       - name: Manifests are valid JSON
         run: for f in .claude-plugin/*.json hooks/hooks.json; do jq empty "$f" || exit 1; done
       - name: Tests

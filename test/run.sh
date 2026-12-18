@@ -73,5 +73,18 @@ check "hook: note inside Rex" has "rex-run"
 out=$(REX_BLOCK='' sh "$root/hooks/session-start.sh")
 check "hook: silent outside Rex" [ -z "$out" ]
 
+nudge() { out=$(printf '{"tool_input":{"command":"%s","description":"x"}}' "$1" | sh "$root/hooks/nudge.sh"); }
+for c in './mvnw clean verify' 'cd shop && mvn test' 'gradle build' 'npm test' 'pnpm run test' 'docker compose build'; do
+  setup; nudge "$c"; check "nudge: $c" has "rex-run"
+done
+for c in 'git status' 'ls mvn-notes' "rex-run './mvnw verify'" 'npm install'; do
+  setup; nudge "$c"; check "no nudge: $c" [ -z "$out" ]
+done
+setup; out=$(printf '{"tool_input":{"command":"mvn test"}}' | REX_BLOCK='' sh "$root/hooks/nudge.sh")
+check "nudge: silent outside Rex" [ -z "$out" ]
+out=$(printf '{"tool_input":{"command":"mvn test"}}' | CC_REX_NUDGE=0 sh "$root/hooks/nudge.sh")
+check "nudge: off with CC_REX_NUDGE=0" [ -z "$out" ]
+setup; nudge 'npm test'; check "nudge: valid JSON" eval 'jq -e .hookSpecificOutput.additionalContext <<<"$out" >/dev/null'
+
 echo; echo "$passed passed, $failed failed"
 [ "$failed" = 0 ]
