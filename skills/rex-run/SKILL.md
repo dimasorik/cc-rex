@@ -29,7 +29,8 @@ rex-run close                            # close every pane rex-run opened here
 ```
 
 Other options: `-l LABEL` (pane label, default `<program>-cc`), `-c on_success|always|never` (when
-to close the pane, default `on_success`), `-t SECS` (stop waiting, default 1800; the command keeps
+to close the pane, default `on_success`), `-r REGEX` (return once a startup line such as `Started .* in` appears, for a dev server you need up
+before going on), `-t SECS` (stop waiting, default 1800; the command keeps
 running and rex-run exits 124).
 
 ## Rules

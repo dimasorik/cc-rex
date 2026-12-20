@@ -58,6 +58,14 @@ check "close: never the agent's own pane" eval 'has "closed 0" && ! closed block
 run wait block:agent
 check "wait: refuses the agent's own pane" [ "$rc" = 2 ]
 
+setup; run -r 'Started .* in' 'echo booting; sleep 0.3; echo "Started App in 1.2s"; sleep 5'
+check "ready: returns once the line appears" eval '[ "$rc" = 0 ] && has "ready after" && has "Started App in 1.2s"'
+check "ready: server pane left open" eval '! closed block:fake-1'
+setup; run -r '(' true
+check "ready: bad regex exits 2" eval '[ "$rc" = 2 ] && has "not a valid regex"'
+setup; run -r 'never' 'echo done'
+check "ready: a command that ends first reports its exit" eval '[ "$rc" = 0 ] && has "exit 0 in"'
+
 setup; run -n 5 "head -c 20000 /dev/zero | tr '\\0' x"
 check "long output capped" eval '[ "${#out}" -lt 12300 ] && has "…x"'
 

@@ -76,6 +76,7 @@ rex-run close                            # close every pane rex-run opened from 
 | `-l`, `--label TEXT` | `<program>-cc` | Pane label |
 | `-c`, `--close WHEN` | `on_success` | Close the pane `on_success`, `always` or `never` |
 | `-d`, `--detach` | off | Start and return at once |
+| `-r`, `--ready REGEX` | none | Return (exit 0) as soon as a line matches, e.g. `'Started .* in\|Listening on'`; the server keeps running |
 | `-t`, `--timeout SECS` | 1800 | Stop waiting (exit 124); the command keeps running |
 | `-n`, `--tail N` | 80 | Lines of output to print |
 
