@@ -1,6 +1,6 @@
 {
   "name": "cc-rex",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Runs Claude Code's long commands (builds, tests, servers) in a Rex pane below it that you can watch, and returns the exit code and output",
   "author": { "name": "Dmitriy Sorochynskyy", "url": "https://github.com/dimasorik" },
   "homepage": "https://github.com/dimasorik/cc-rex",
