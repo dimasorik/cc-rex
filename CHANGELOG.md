@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- `-r`/`--ready REGEX`: `rex-run` returns as soon as a dev server prints its startup line, with the
+  server still running in its pane.
+
 ## [0.2.0]
 
 - Releases are automatic: when a version bump reaches `main` and the tests pass, CI creates the

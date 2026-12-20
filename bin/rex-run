@@ -13,6 +13,7 @@
 #   -d, --detach         start and return at once, for servers and log tails
 #   -t, --timeout SECS   stop waiting after SECS; the command keeps running (default 1800, exit 124)
 #   -n, --tail N         lines of output to print (default 80)
+#   -r, --ready REGEX    return (exit 0) once a line matches, e.g. 'Started .* in'; it keeps running
 set -u
 
 POLL=${REX_RUN_POLL:-1}           # seconds between checks
@@ -20,7 +21,7 @@ CLOSE_DELAY=${REX_RUN_CLOSE_DELAY:-3} # seconds a finished pane stays visible be
 MAX_CHARS=12000
 
 die() { printf 'rex-run: %s\n' "$*" >&2; exit 2; }
-usage() { sed -n '2,16s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
+usage() { sed -n '2,17s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
 
 [ -n "${REX_BLOCK:-}" ] || die "not running inside a Rex pane (\$REX_BLOCK is not set)"
 command -v rex >/dev/null 2>&1 || die "the rex command is not on PATH"
@@ -28,7 +29,7 @@ command -v rex >/dev/null 2>&1 || die "the rex command is not on PATH"
 # Panes this agent's pane opened, so `rex-run close` can find them later.
 STATE="${TMPDIR:-/tmp}/rex-run/$(printf '%s' "$REX_BLOCK" | tr -c 'A-Za-z0-9' '_')"
 
-mode="run" cwd=$PWD label="" close=on_success detach=0 timeout=1800 lines=80 block=""
+mode="run" cwd=$PWD label="" close=on_success detach=0 timeout=1800 lines=80 block="" ready=""
 case "${1:-}" in
   wait) mode="wait"; shift; block=${1:-}; shift
         [ -n "$block" ] || die "wait needs a pane ID"
@@ -60,6 +61,7 @@ while [ $# -gt 0 ]; do
     -d|--detach) detach=1; shift ;;
     -t|--timeout) timeout=${2:?}; shift 2 ;;
     -n|--tail) lines=${2:?}; shift 2 ;;
+    -r|--ready) ready=${2:?}; shift 2 ;;
     -h|--help) usage ;;
     --) shift; break ;;
     -*) die "unknown option $1 (see rex-run --help)" ;;
@@ -68,6 +70,7 @@ while [ $# -gt 0 ]; do
 done
 case "$close" in on_success|always|never) ;; *) die "--close must be on_success, always or never" ;; esac
 case "$timeout$lines" in *[!0-9]*) die "--timeout and --tail take whole numbers" ;; esac
+if [ -n "$ready" ]; then printf '' | grep -Eq -- "$ready"; [ $? -ne 2 ] || die "--ready is not a valid regex: $ready"; fi
 
 # Last lines of the pane, capped so a wall of output cannot flood the agent.
 tail_of() {
@@ -116,6 +119,12 @@ code=""
 while :; do
   code=$(exit_code "$block")
   [ -n "$code" ] && break
+  if [ -n "$ready" ] && rex capture -b "$block" --trim 2>/dev/null | grep -Eq -- "$ready"; then
+    echo "ready after $((SECONDS - start))s; still running in Rex pane $block"
+    echo "--- last $lines lines ---"
+    tail_of "$block"
+    exit 0
+  fi
   if [ $((SECONDS - start)) -ge "$timeout" ]; then
     echo "stopped waiting after ${timeout}s; the command is still running in Rex pane $block"
     echo "wait again with: rex-run wait $block"
