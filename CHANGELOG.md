@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0]
 
 - `-r`/`--ready REGEX`: `rex-run` returns as soon as a dev server prints its startup line, with the
   server still running in its pane.
