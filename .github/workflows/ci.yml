@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited] # edited: the title picks the version
 
 jobs:
   test:
@@ -10,6 +11,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the PR's merge commit and main, for the release check
+      # Every merge to main releases: a PR that changes what users get must carry its version.
+      - name: Release version
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/check-release.sh "$TITLE"
       - name: Shellcheck
         run: shellcheck bin/rex-run hooks/session-start.sh hooks/nudge.sh test/run.sh test/fake-bin/rex
       - name: Manifests are valid JSON
